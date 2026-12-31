@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tamizaje CCHD neonatal</title>
+<style>
+/* VOICE: clínica, calmada, sin adornos — una herramienta de turno de enfermería.
+   IDEA: una ficha de procedimiento al estilo de una app nativa (Apple HIG): listas agrupadas, controles grandes.
+   PICTURE: la propia herramienta — lecturas grandes y el resultado en bloque de color del algoritmo.
+   COLOUR and TYPE: colores de sistema HIG; rojo/amarillo/verde solo para el semáforo del algoritmo. Fuente del sistema (SF / Roboto).
+   LAYOUT: una columna de grupos; desde 900px, mediciones a la izquierda y resultado en vivo a la derecha. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--fill:light-dark(#f2f2f7,#2c2c2e);
+--ink:light-dark(#000,#fff);--ink2:light-dark(rgba(60,60,67,.72),rgba(235,235,245,.7));--sep:light-dark(rgba(60,60,67,.22),rgba(84,84,88,.6));
+--blue:light-dark(#0062cc,#0a84ff);--red:light-dark(#d70015,#ff453a);--redbg:light-dark(#ffe5e7,#3a1215);
+--amber:light-dark(#8a5a00,#ffd60a);--amberbg:light-dark(#fff4cc,#332b00);--green:light-dark(#1e7a34,#30d158);--greenbg:light-dark(#e3f6e8,#0e2a16)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+input[type=number]{-moz-appearance:textfield}input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.wrap{max-width:1100px;margin:0 auto;padding:20px max(4vw,16px) 48px}
+.grp{background:var(--card);border-radius:12px;overflow:hidden}
+.cap{font-size:13px;color:var(--ink2);margin:22px 16px 7px}
+.foot{font-size:13px;color:var(--ink2);margin:7px 16px 0}
+.row{display:flex;align-items:center;gap:12px;min-height:44px;padding:10px 16px;border-top:.5px solid var(--sep)}
+.row:first-child{border-top:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn{min-height:50px;border:0;border-radius:12px;padding:0 20px;font-weight:600;background:var(--blue);color:#fff;cursor:pointer;width:100%}
+.btn.sec{background:color-mix(in srgb,var(--blue) 12%,transparent);color:var(--blue)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:active:not(:disabled){transform:scale(.98)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p role="note" style="margin:0 0 8px;padding:12px 16px;border-radius:12px;border:2px solid var(--amber);background:var(--amberbg);font-weight:600">PROTOTIPO en prueba, sin validación clínica. No usar con pacientes.</p>
+
+<style>
+header{padding:8px 16px 4px}
+header h1{font-size:clamp(28px,5vw,34px);line-height:1.1;font-weight:700;letter-spacing:-.01em}
+header p{color:var(--ink2);margin-top:6px;font-size:15px;max-width:62ch}
+.warn{margin:14px 16px 0;font-size:13px;color:var(--ink2);border-left:3px solid var(--sep);padding-left:10px;max-width:70ch}
+</style>
+<header>
+  <h1>Tamizaje neonatal de cardiopatías congénitas críticas</h1>
+  <p>Apoyo para aplicar el algoritmo de oximetría de pulso según la altitud del establecimiento (Perú).</p>
+</header>
+<p class="warn">Herramienta de apoyo basada en Bravo-Jaimes et al. 2024 y el estudio ANDES-CHD. No reemplaza el juicio clínico ni la normativa de tu establecimiento. No guarda datos del paciente.</p>
+
+<style>
+.alt input{width:7.5em;text-align:right;border:0;background:var(--fill);border-radius:10px;padding:8px 10px;font-size:17px;min-height:40px}
+.alt label{flex:1}
+.chip{font-size:15px;font-weight:600}
+.sw{display:flex;align-items:center;gap:12px;flex:1;cursor:pointer}
+.sw span{flex:1}
+.sw input{appearance:none;width:51px;height:31px;border-radius:16px;background:var(--fill);position:relative;flex:none;cursor:pointer;transition:background .2s;border:1px solid var(--sep)}
+.sw input::after{content:"";position:absolute;top:2px;left:2px;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .2s}
+.sw input:checked{background:var(--green)}
+.sw input:checked::after{transform:translateX(20px)}
+.small{font-size:13px;color:var(--ink2)}
+.err{color:var(--red);font-weight:600}
+</style>
+<style>
+.acc summary{cursor:pointer;padding:10px 16px;min-height:44px}
+.acc input{flex:1;border:0;background:var(--fill);border-radius:10px;padding:8px 10px;min-height:40px}
+.acc .row label{width:7.5em;flex:none}
+.acc .btn{min-height:44px}
+</style>
+<p class="cap">Cuenta del establecimiento (opcional, prototipo)</p>
+<details class="grp acc">
+  <summary id="accTitle">Ingresar o crear cuenta</summary>
+  <div id="accOut">
+    <div class="row"><label for="user">Usuario</label><input id="user" autocomplete="off"></div>
+    <div class="row"><label for="pass">Contraseña</label><input id="pass" type="password" autocomplete="new-password"></div>
+    <div class="row"><button class="btn" id="login" type="button">Ingresar</button></div>
+    <div class="row"><span class="small">Para crear una cuenta, completa además estos dos datos:</span></div>
+    <div class="row"><label for="centro">Centro de salud</label><input id="centro" autocomplete="off"></div>
+    <div class="row"><label for="cAlt">Altitud (m)</label><input id="cAlt" type="number" inputmode="numeric" min="0" max="6000"></div>
+    <div class="row"><button class="btn sec" id="signup" type="button">Crear cuenta</button></div>
+  </div>
+  <div class="row" id="accIn" hidden><button class="btn sec" id="logout" type="button">Cerrar sesión</button></div>
+  <div class="row"><span class="small" id="accMsg" role="status">Prueba: la cuenta se guarda solo en este navegador. No uses una contraseña real.</span></div>
+</details>
+
+<p class="cap">Establecimiento</p>
+<div class="grp alt">
+  <div class="row"><label for="alt">Altitud (m s.n.m.)</label><input id="alt" type="number" inputmode="numeric" min="0" max="6000" step="1" placeholder="p. ej. 3259"></div>
+  <div class="row"><button class="btn sec" id="gps" type="button">Sugerir altitud con GPS</button></div>
+  <div class="row" id="gpsRow" hidden><div style="flex:1"><p id="gpsMsg" role="status"></p>
+    <div class="two" id="gpsActs"><button class="btn" id="gpsOk" type="button">Confirmar</button><button class="btn sec" id="gpsNo" type="button">Descartar</button></div></div></div>
+  <div class="row"><span class="small" style="flex:1">Algoritmo aplicado</span><span class="chip" id="strat">—</span></div>
+  <div class="row" id="row93" hidden><label class="sw"><span>Usar punto de corte de 93% (propuesto desde 1600 m)<br><span class="small">Opcional. Sneeringer et al. 2022</span></span><input id="t93" type="checkbox" role="switch"></label></div>
+</div>
+<p class="foot">La altitud se recuerda en este dispositivo para el próximo paciente.</p>
+
+<p class="cap">Antes de medir, recuerda verificar</p>
+<div class="grp info"><ul>
+  <li>Edad gestacional ≥34 semanas y aparentemente sano.</li>
+  <li>≥24 h de vida, o antes del alta si es más temprano.</li>
+  <li>Sin oxígeno suplementario, en aire ambiente.</li>
+  <li>Despierto, tranquilo, sin llanto ni lactando.</li>
+  <li>Mano derecha y pies tibios; piel limpia y seca.</li>
+  <li>Oxímetro validado en neonatos y sensor neonatal limpio.</li>
+  <li>Sin luz externa intensa sobre el sensor (fototerapia).</li>
+  <li>Padres informados del procedimiento.</li>
+</ul></div>
+<p class="foot">Emisor del sensor en el dorso hipotenar de la mano derecha (preductal) y en la cara lateral del dorso de un pie (posductal). Se puede empezar por el pie.</p>
+
+<style>
+.main{display:grid;gap:0 28px;grid-template-areas:'m' 's' 'h'}
+#meas{grid-area:m}.side{grid-area:s}#histWrap{grid-area:h}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'m s' 'h s';align-items:start}.side{position:sticky;top:16px;grid-row:1/3}}
+.read{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1px;background:var(--sep)}
+.cell{background:var(--card);padding:14px 16px}
+.cell label{display:block;font-size:13px;color:var(--ink2)}
+.cell .unit{display:flex;align-items:baseline;gap:4px}
+.cell input{width:100%;border:0;background:transparent;font-size:clamp(40px,9vw,56px);font-weight:700;font-variant-numeric:tabular-nums;padding:2px 0;line-height:1.1}
+.cell input::placeholder{color:var(--sep)}
+.cell .pct{font-size:24px;color:var(--ink2);font-weight:600}
+.diff{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-top:.5px solid var(--sep)}
+.diff b{font-size:22px;font-variant-numeric:tabular-nums}
+.acts{display:grid;gap:10px;margin-top:14px}
+.rnd{font-weight:600}
+</style>
+<div class="main">
+<section id="meas" aria-labelledby="mTit">
+  <p class="cap" id="mTit"><span class="rnd" id="rndLbl">Toma 1</span> · SpO₂ con curva pletismográfica estable (30–60 s)</p>
+  <div class="grp">
+    <div class="read">
+      <div class="cell"><label for="pre">Mano derecha<br>preductal</label><div class="unit"><input id="pre" type="number" inputmode="numeric" min="0" max="100" step="1" placeholder="––"><span class="pct">%</span></div></div>
+      <div class="cell"><label for="post">Pie<br>posductal</label><div class="unit"><input id="post" type="number" inputmode="numeric" min="0" max="100" step="1" placeholder="––"><span class="pct">%</span></div></div>
+    </div>
+    <div class="diff"><span>Diferencia entre extremidades</span><b id="dif">–</b></div>
+  </div>
+  <p class="foot" id="inErr" aria-live="polite"></p>
+  <div class="acts">
+    <button class="btn" id="save" disabled>Registrar toma</button>
+    <button class="btn sec" id="undo" hidden>Deshacer última toma</button>
+  </div>
+</section>
+
+  <style>
+  .hist .row{font-variant-numeric:tabular-nums;font-size:16px}
+  .hist .t{color:var(--ink2);flex:none;white-space:nowrap}
+  .hist .v{flex:1}
+  .tag{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+  .tag.pos{background:var(--redbg);color:var(--red)}.tag.rep{background:var(--amberbg);color:var(--amber)}.tag.neg{background:var(--greenbg);color:var(--green)}
+  </style>
+  <div id="histWrap" hidden>
+    <p class="cap">Tomas registradas</p>
+    <div class="grp hist" id="hist"></div>
+  </div>
+
+<style>
+.res{border-radius:16px;padding:20px;margin-top:22px;background:var(--card);border:2px solid var(--sep)}
+.res.pos{background:var(--redbg);border-color:var(--red)}.res.rep{background:var(--amberbg);border-color:var(--amber)}.res.neg{background:var(--greenbg);border-color:var(--green)}
+.res .k{font-size:13px;font-weight:600;color:var(--ink2)}
+.res h2{font-size:clamp(28px,5vw,34px);line-height:1.1;margin:4px 0 8px;font-weight:700}
+.res.pos h2{color:var(--red)}.res.rep h2{color:var(--amber)}.res.neg h2{color:var(--green)}
+.res p{font-size:16px}
+.res ul{margin:10px 0 0;padding-left:20px;font-size:15px}
+.res li{margin:3px 0}
+.due{margin-top:12px;font-size:15px;font-weight:600}
+.cut{margin-top:14px;font-size:13px;color:var(--ink2)}
+.cut b{color:var(--ink)}
+</style>
+<aside class="side" aria-live="polite">
+  <div class="res" id="res"><p class="k">Resultado</p><h2 id="rTit">Ingresa la altitud y la primera toma</h2><p id="rTxt">La interpretación aparece aquí mientras escribes.</p><div id="rMore"></div><div class="cut" id="cut"></div></div>
+</aside>
+</div>
+
+<style>
+textarea{width:100%;min-height:210px;border:0;background:var(--card);border-radius:12px;padding:14px 16px;font:14px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--ink);resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+</style>
+<section id="sumWrap" hidden>
+  <p class="cap">Resumen para la historia clínica</p>
+  <textarea id="sum" aria-label="Resumen para copiar"></textarea>
+  <div class="two"><button class="btn" id="copy">Copiar resumen</button><button class="btn sec" id="newp">Nuevo paciente</button></div>
+  <p class="foot">Registrar también en el carné de crecimiento y en la base de datos del programa de tamizaje. Código CPMS 94760.</p>
+</section>
+
+<style>
+.info p,.info li{font-size:15px}
+.info ul,.info ol{margin:0;padding:12px 16px 12px 34px}
+.info li{margin:4px 0}
+.refs li{font-size:13px;color:var(--ink2)}
+.refs a{color:var(--blue)}
+</style>
+<p class="cap">Causas frecuentes de error en la medición</p>
+<div class="grp info"><ul>
+  <li>Movimiento, llanto o lactancia durante la lectura.</li>
+  <li>Extremidades frías, hipotermia, vasoconstricción, hipovolemia o shock.</li>
+  <li>Piel húmeda, con cremas, tinturas o pinturas.</li>
+  <li>Luz externa intensa (fototerapia): cubrir el sensor.</li>
+  <li>Sensor mal colocado o con espacios; no sujetarlo con la mano ni con cinta sobre la piel.</li>
+  <li>Hemoglobina menor de 5 g/dL.</li>
+</ul></div>
+
+<p class="cap">Puntos de corte por altitud</p>
+<div class="grp info"><ul>
+  <li><b>0–2499 m:</b> negativo si ≥95% en ambas y diferencia ≤3%; positivo si &lt;90% en cualquiera; si no, repetir en 1 h (hasta 2 tomas). Opcional desde 1600 m: aprobar con ≥93%.</li>
+  <li><b>2500–3599 m:</b> negativo si ≥90% en ambas y diferencia ≤3%; positivo si ≤86% en cualquiera; si no (87–89% o diferencia ≥4%), repetir en 1 h (hasta 3 tomas).</li>
+  <li><b>3600–4500 m:</b> negativo si ≥89% en ambas y diferencia ≤3%; positivo si ≤84% en cualquiera; si no (85–88% o diferencia ≥4%), repetir en 1 h (hasta 3 tomas).</li>
+  <li>Si el resultado intermedio persiste en la última toma, el tamizaje es positivo.</li>
+  <li>En ANDES-CHD, el algoritmo de altura tuvo sensibilidad de 92%, especificidad de 73% y falsos positivos de 27% (n = 393 sanos, 15 con CCHD). Se espera que un positivo en altura sea con frecuencia un falso positivo, pero igual requiere evaluación.</li>
+</ul></div>
+
+<p class="cap">Referencias</p>
+<div class="grp info refs"><ol>
+  <li>Bravo-Jaimes K, Lozano D, Orozco J, et al. Tamizaje neonatal de cardiopatías congénitas críticas en el Perú: un llamado de urgencia. Arch Peru Cardiol Cir Cardiovasc. 2024;5(3):157-166. <a href="https://doi.org/10.47487/apcyccv.v5i3.366">doi:10.47487/apcyccv.v5i3.366</a></li>
+  <li>Bravo-Jaimes K, Vasquez-Loarte T, Rojas-Camayo J, et al. A new algorithm DEtectS critical Congenital Heart Disease at different altitudes: ANDES-CHD study. J Perinatol. 2024;44:373-378. <a href="https://doi.org/10.1038/s41372-024-01888-5">doi:10.1038/s41372-024-01888-5</a></li>
+  <li>Sneeringer MR, Vadlaputi P, Lakshminrusimha S, Siefkes H. Lower pass threshold (≥93%) for critical congenital heart disease screening at high altitude prevents repeat screening and reduces false positives. J Perinatol. 2022;42:1176-82. <a href="https://doi.org/10.1038/s41372-022-01491-6">doi:10.1038/s41372-022-01491-6</a></li>
+  <li>Martin GR, Ewer AK, Gaviglio A, et al. Updated strategies for pulse oximetry screening for critical congenital heart disease. Pediatrics. 2020;146:e20191650. <a href="https://doi.org/10.1542/peds.2019-1650">doi:10.1542/peds.2019-1650</a></li>
+  <li>Plana MN, Zamora J, Suresh G, et al. Pulse oximetry screening for critical congenital heart defects. Cochrane Database Syst Rev. 2018;3:CD011912. <a href="https://doi.org/10.1002/14651858.CD011912.pub2">doi:10.1002/14651858.CD011912.pub2</a></li>
+  <li>Rojas-Camayo J, Mejia CR, Callacondo D, et al. Reference values for oxygen saturation from sea level to the highest human habitation in the Andes in acclimatised persons. Thorax. 2018;73:776-8. <a href="https://doi.org/10.1136/thoraxjnl-2017-210598">doi:10.1136/thoraxjnl-2017-210598</a></li>
+</ol></div>
+<p class="foot">Versión 1 · Prototipo para validación por el equipo de neonatología y cardiología pediátrica.</p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const ALG={
+ A:{lab:"0–2499 m s.n.m.",fig:"Figura 2, Bravo-Jaimes 2024",pass:95,fail:90,max:2},
+ B:{lab:"2500–3599 m s.n.m.",fig:"ANDES-CHD, Figura 2",pass:90,fail:87,max:3},
+ C:{lab:"3600–4500 m s.n.m.",fig:"ANDES-CHD, Figura 3",pass:89,fail:85,max:3}};
+let st={alt:null,t93:false,r:[],fin:null};
+try{const s=JSON.parse(localStorage.getItem('cchd-alt')||'null');if(s){st.alt=s.alt;st.t93=!!s.t93}}catch(e){}
+
+function cfg(){
+ const a=st.alt;if(a==null||isNaN(a)||a<0)return null;
+ if(a>4500)return{over:true};
+ if(a<2500){const c={...ALG.A,key:'A'};if(st.t93&&a>=1600){c.pass=93;c.lab+=" · corte 93%"}return c}
+ return a<3600?{...ALG.B,key:'B'}:{...ALG.C,key:'C'};
+}
+function classify(pre,post,c){
+ const d=Math.abs(pre-post),lo=Math.min(pre,post);
+ if(lo<c.fail)return'pos';
+ if(lo>=c.pass&&d<=3)return'neg';
+ return'rep';
+}
+function readVal(id){const v=$(id).value.trim();if(v==='')return null;const n=Number(v);return Number.isInteger(n)&&n>=0&&n<=100?n:NaN}
+const hm=d=>d.toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false});
+const LBL={pos:'Positivo',rep:'Repetir en 1 h',neg:'Negativo'};
+const POS_STEPS=["No dar de alta sin evaluación especializada.","Evaluación inmediata por el médico tratante: examen físico completo (soplos, taquipnea, presión arterial en 4 extremidades, pulsos).","Radiografía de tórax, hemograma y marcadores de infección, entre otros.","Si hay causa respiratoria o infecciosa: tratar según el nivel de atención y referir a una unidad de cuidados neonatales.","Si no hay ecocardiografía disponible: referir al establecimiento más cercano con ecocardiógrafo y cardiólogo pediátrico.","Ante sospecha de cardiopatía ductus-dependiente, la guía indica iniciar prostaglandina E1 sin esperar al cardiólogo, según el protocolo institucional.","Informar y orientar a los padres."];
+const NEG_STEPS=["Cuidados usuales del recién nacido y continuar con CRED.","Registrar en la historia clínica, el carné de crecimiento y la base de datos del programa.","Un tamizaje negativo no descarta todas las cardiopatías: ante síntomas, reevaluar."];
+
+// GPS: solo sugiere la altitud; no se usa hasta que la persona la confirma
+let gpsBusy=false,gpsAlt=null;
+function gpsShow(msg,alt=null){gpsAlt=alt;$('gpsMsg').textContent=msg;$('gpsActs').hidden=alt==null;$('gpsRow').hidden=false}
+function gpsAsk(){
+ if(!navigator.geolocation)return gpsShow('Este dispositivo no permite obtener la ubicación. Ingresa la altitud a mano.');
+ gpsBusy=true;gpsShow('Buscando la altitud…');render();
+ navigator.geolocation.getCurrentPosition(p=>{
+  gpsBusy=false;
+  const a=p.coords.altitude,e=p.coords.altitudeAccuracy;
+  if(a==null||isNaN(a))gpsShow('Este dispositivo no informa la altitud. Ingrésala a mano.');
+  else{
+   const m=Math.max(0,Math.round(a)),margin=Math.max(100,e||0);
+   const near=[2500,3600,4500].filter(x=>Math.abs(m-x)<=margin);
+   gpsShow(`Altitud sugerida: ${m} m${e?` (margen de error ±${Math.round(e)} m)`:''}. Compárala con la altitud oficial del establecimiento antes de confirmar.`+(near.length?` Atención: está cerca de ${near.join(' y ')} m, donde cambia el algoritmo.`:''),m);
+  }
+  render();
+ },err=>{
+  gpsBusy=false;
+  gpsShow(err.code===1?'No hay permiso para usar la ubicación. Actívalo o ingresa la altitud a mano.':'No se pudo obtener la ubicación. Intenta de nuevo o ingresa la altitud a mano.');
+  render();
+ },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+}
+
+function render(){
+ const c=cfg();
+ $('strat').textContent=c?(c.over?'Fuera de rango':c.lab):'—';
+ $('row93').hidden=!(st.alt>=1600&&st.alt<2500);
+ $('t93').checked=st.t93;
+ const pre=readVal('pre'),post=readVal('post');
+ const ok=pre!=null&&post!=null&&!isNaN(pre)&&!isNaN(post);
+ $('dif').textContent=ok?`${Math.abs(pre-post)}%`:'–';
+ $('inErr').innerHTML=(isNaN(pre)||isNaN(post))?'<span class="err">Ingresa números enteros entre 0 y 100.</span>':'';
+ const n=st.r.length+1;
+ $('rndLbl').textContent=st.fin?'Tamizaje terminado':`Toma ${n}${c&&!c.over?' de hasta '+c.max:''}`;
+ ['pre','post'].forEach(i=>$(i).disabled=!!st.fin);
+ $('save').disabled=!(ok&&c&&!c.over&&!st.fin);$('save').hidden=!!st.fin;document.querySelector('#meas .read').parentElement.hidden=!!st.fin;
+ $('undo').hidden=!st.r.length;
+ $('gps').disabled=gpsBusy||st.r.length>0;if(st.r.length)$('gpsRow').hidden=true;
+ $('login').disabled=$('signup').disabled=st.r.length>0;
+ $('alt').disabled=st.r.length>0;$('t93').disabled=st.r.length>0;
+ // history
+ $('histWrap').hidden=!st.r.length;
+ $('hist').innerHTML=st.r.map((r,i)=>`<div class="row"><span class="t">${hm(r.t)}</span><span class="v">${i+1}. Mano ${r.pre}% · Pie ${r.post}% · Δ ${r.d}%</span><span class="tag ${r.cls}">${LBL[r.cls]}</span></div>`).join('');
+ // result
+ const R=$('res');let cls='',k='Resultado',tit,txt,more='';
+ if(!c){tit='Ingresa la altitud';txt='El punto de corte depende de la altitud del establecimiento.'}
+ else if(c.over){cls='pos';tit='Sin algoritmo validado';txt='No hay puntos de corte validados por encima de 4500 m s.n.m. Consulta con neonatología o cardiología pediátrica.'}
+ else if(st.fin){cls=st.fin;k='Resultado final';
+  if(st.fin==='pos'){tit='Tamizaje positivo';txt=st.r.at(-1).cls==='rep'?'El resultado intermedio persistió en la última toma.':'Saturación por debajo del punto de corte.';more='<ul>'+POS_STEPS.map(s=>`<li>${s}</li>`).join('')+'</ul>'}
+  else{tit='Tamizaje negativo';txt='Probabilidad muy baja de cardiopatía congénita crítica, sepsis o neumonía.';more='<ul>'+NEG_STEPS.map(s=>`<li>${s}</li>`).join('')+'</ul>'}}
+ else if(ok){const p=classify(pre,post,c);cls=p;k=`Vista previa · toma ${n}`;
+  if(p==='pos'){tit='Positivo';txt='Saturación por debajo del punto de corte. Registra la toma para ver la conducta.'}
+  else if(p==='neg'){tit='Negativo';txt='Ambas extremidades sobre el punto de corte y diferencia ≤3%. Registra la toma.'}
+  else{tit=n>=c.max?'Positivo (intermedio persistente)':'Repetir en 1 hora';txt=n>=c.max?'Es la última toma permitida: un valor intermedio cuenta como positivo.':'Valor intermedio o diferencia ≥4%. Registra la toma y repite en 1 hora.'}}
+ else if(st.r.length){const last=st.r.at(-1);cls='rep';k='En espera';tit=`Repetir a las ${hm(new Date(last.t.getTime()+36e5))}`;txt=`Toma ${n} de ${c.max}. Verifica que el recién nacido esté tranquilo, tibio y sin oxígeno.`;
+  const m=Math.ceil((last.t.getTime()+36e5-Date.now())/6e4);more=`<p class="due">${m>0?`Faltan ${m} min`:'Ya puedes realizar la toma'}</p>`}
+ else{tit='Ingresa la primera toma';txt='La interpretación aparece aquí mientras escribes.'}
+ R.className='res '+cls;$('res').querySelector('.k').textContent=k;$('rTit').textContent=tit;$('rTxt').textContent=txt;$('rMore').innerHTML=more;
+ $('cut').innerHTML=c&&!c.over?`<b>${c.lab}</b> · negativo ≥${c.pass}% y Δ ≤3% · positivo &lt;${c.fail}% · ${c.fig}`:'';
+ // summary
+ $('sumWrap').hidden=!st.fin;
+ if(st.fin)$('sum').value=summary(c);
+}
+function summary(c){
+ const d=st.r[0].t;
+ const L=["TAMIZAJE NEONATAL DE CARDIOPATÍAS CONGÉNITAS CRÍTICAS (oximetría de pulso)",
+ `Fecha: ${d.toLocaleDateString('es-PE')}   HC: ________`,
+ `Altitud del establecimiento: ${st.alt} m s.n.m. (algoritmo ${c.lab}; ${c.fig})`];
+ st.r.forEach((r,i)=>L.push(`Toma ${i+1} (${hm(r.t)}): mano derecha ${r.pre}%, pie ${r.post}%, diferencia ${r.d}% → ${LBL[r.cls].toLowerCase()}`));
+ L.push(`RESULTADO: ${st.fin==='pos'?'POSITIVO':'NEGATIVO'}`);
+ L.push(st.fin==='pos'?'Conducta: no dar de alta; evaluación inmediata por médico tratante y referencia oportuna a neonatología y cardiología pediátrica.':'Conducta: cuidados usuales del recién nacido y continuar con CRED.');
+ L.push('Código CPMS: 94760');L.push('Responsable: ____________________');
+ return L.join('\n');
+}
+function save(){
+ const c=cfg(),pre=readVal('pre'),post=readVal('post');
+ const cls=classify(pre,post,c);
+ st.r.push({pre,post,d:Math.abs(pre-post),cls,t:new Date()});
+ if(cls!=='rep')st.fin=cls;else if(st.r.length>=c.max){st.fin='pos'}
+ $('pre').value='';$('post').value='';
+ render();
+ if(!st.fin)$('pre').focus();else $('res').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+$('alt').addEventListener('input',e=>{const v=e.target.value.trim();st.alt=v===''?null:Number(v);try{localStorage.setItem('cchd-alt',JSON.stringify({alt:st.alt,t93:st.t93}))}catch(x){}render()});
+// Cuenta de prueba: se guarda solo en este navegador. No es seguridad real.
+const readStore=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const writeStore=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+async function hash(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const accSay=m=>$('accMsg').textContent=m;
+function enter(a){
+ $('accOut').hidden=!!a;$('accIn').hidden=!a;
+ $('accTitle').textContent=a?`${a.centro} · ${a.alt} m (usuario: ${a.user})`:'Ingresar o crear cuenta';
+ if(a&&!st.r.length){$('alt').value=a.alt;$('alt').dispatchEvent(new Event('input'))}
+}
+async function account(isNew){
+ const user=$('user').value.trim().toLowerCase(),pass=$('pass').value;
+ if(!user||pass.length<4)return accSay('Escribe un usuario y una contraseña de al menos 4 caracteres.');
+ try{
+  const h=await hash(pass),list=readStore('cchd-users',[]);
+  let a=list.find(x=>x.user===user);
+  if(isNew){
+   const centro=$('centro').value.trim(),v=$('cAlt').value.trim(),alt=Number(v);
+   if(a)return accSay('Ese usuario ya existe en este navegador.');
+   if(!centro||v===''||!Number.isInteger(alt)||alt<0||alt>6000)return accSay('Completa el centro de salud y una altitud entre 0 y 6000 m.');
+   a={user,h,centro,alt};writeStore('cchd-users',[...list,a]);
+  }else if(!a||a.h!==h)return accSay('Usuario o contraseña incorrectos.');
+  writeStore('cchd-ses',user);
+  ['user','pass','centro','cAlt'].forEach(i=>$(i).value='');
+  accSay('Sesión iniciada. La altitud se completa sola.');enter(a);
+ }catch(e){accSay('Este navegador no permite usar la cuenta aquí. La calculadora funciona igual.')}
+}
+$('login').addEventListener('click',()=>account(false));
+$('signup').addEventListener('click',()=>account(true));
+$('pass').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('login').disabled)account(false)});
+$('logout').addEventListener('click',()=>{try{localStorage.removeItem('cchd-ses')}catch(e){}accSay('Sesión cerrada. La calculadora funciona igual.');enter(null)});
+$('gps').addEventListener('click',gpsAsk);
+$('gpsOk').addEventListener('click',()=>{if(gpsAlt==null||st.r.length)return;$('alt').value=gpsAlt;$('alt').dispatchEvent(new Event('input'));$('gpsRow').hidden=true});
+$('gpsNo').addEventListener('click',()=>{gpsAlt=null;$('gpsRow').hidden=true});
+$('t93').addEventListener('change',e=>{st.t93=e.target.checked;try{localStorage.setItem('cchd-alt',JSON.stringify({alt:st.alt,t93:st.t93}))}catch(x){}render()});
+['pre','post'].forEach(i=>$(i).addEventListener('input',render));
+$('post').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('save').disabled)save()});
+$('pre').addEventListener('keydown',e=>{if(e.key==='Enter')$('post').focus()});
+$('save').addEventListener('click',save);
+$('undo').addEventListener('click',()=>{st.r.pop();st.fin=null;render()});
+$('newp').addEventListener('click',()=>{st.r=[];st.fin=null;render();window.scrollTo({top:0,behavior:'smooth'})});
+$('copy').addEventListener('click',async()=>{const b=$('copy');try{await navigator.clipboard.writeText($('sum').value);b.textContent='Copiado'}catch(e){$('sum').select();b.textContent='Selecciona y copia'}setTimeout(()=>b.textContent='Copiar resumen',2000)});
+if(st.alt!=null)$('alt').value=st.alt;
+setInterval(()=>{if(st.r.length&&!st.fin)render()},30000);
+render();
+enter(readStore('cchd-users',[]).find(x=>x.user===readStore('cchd-ses',null))||null);
+window.__cchd={classify,ALG};
+}
+</script>
+</body>
+</html>
