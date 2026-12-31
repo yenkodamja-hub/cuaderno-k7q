@@ -50,7 +50,7 @@ header p{color:var(--ink2);margin-top:6px;font-size:15px;max-width:62ch}
   <h1>Tamizaje neonatal de cardiopatías congénitas críticas</h1>
   <p>Apoyo para aplicar el algoritmo de oximetría de pulso según la altitud del establecimiento (Perú).</p>
 </header>
-<p class="warn">Herramienta de apoyo basada en Bravo-Jaimes et al. 2024 y el estudio ANDES-CHD. No reemplaza el juicio clínico ni la normativa de tu establecimiento. No guarda datos del paciente.</p>
+<p class="warn">Herramienta de apoyo basada en Bravo-Jaimes et al. 2024 y el estudio ANDES-CHD. No reemplaza el juicio clínico ni la normativa de tu establecimiento. No envía datos a ningún servidor: los bebés que deben repetir la prueba se guardan solo en este navegador, hasta terminar su tamizaje.</p>
 
 <style>
 .alt input{width:7.5em;text-align:right;border:0;background:var(--fill);border-radius:10px;padding:8px 10px;font-size:17px;min-height:40px}
@@ -127,20 +127,38 @@ header p{color:var(--ink2);margin-top:6px;font-size:15px;max-width:62ch}
 .acts{display:grid;gap:10px;margin-top:14px}
 .rnd{font-weight:600}
 </style>
+<style>
+.wait .row{flex-wrap:wrap}
+.wait .who{flex:1 1 180px;overflow-wrap:anywhere}
+.wait .btn{width:auto;min-height:44px}
+.wait .ask{flex:1 1 100%}
+.wait .ask .btn{margin:8px 8px 0 0}
+.tag.now{background:var(--blue);color:#fff}.tag.later{background:var(--fill);color:var(--ink)}
+.idrow label{flex:none}
+.idrow input{flex:1;border:0;background:var(--fill);border-radius:10px;padding:8px 10px;min-height:44px}
+</style>
+<div id="waitWrap" hidden>
+  <p class="cap" id="waitCap" role="status"></p>
+  <div class="grp wait" id="wait"></div>
+</div>
+<p class="foot" id="flow" role="status" style="font-size:15px;font-weight:600;color:var(--ink)"></p>
 <div class="main">
 <section id="meas" aria-labelledby="mTit">
   <p class="cap" id="mTit"><span class="rnd" id="rndLbl">Toma 1</span> · SpO₂ con curva pletismográfica estable (30–60 s)</p>
   <div class="grp">
+    <div class="row idrow"><label for="bid">Identificador</label><input id="bid" maxlength="40" autocomplete="off" placeholder="Lo decide el personal"></div>
     <div class="read">
       <div class="cell"><label for="pre">Mano derecha<br>preductal</label><div class="unit"><input id="pre" type="number" inputmode="numeric" min="0" max="100" step="1" placeholder="––"><span class="pct">%</span></div></div>
       <div class="cell"><label for="post">Pie<br>posductal</label><div class="unit"><input id="post" type="number" inputmode="numeric" min="0" max="100" step="1" placeholder="––"><span class="pct">%</span></div></div>
     </div>
     <div class="diff"><span>Diferencia entre extremidades</span><b id="dif">–</b></div>
   </div>
+  <p class="foot">El identificador es libre y solo es obligatorio si el bebé debe repetir la prueba. Evita el nombre completo y el DNI.</p>
   <p class="foot" id="inErr" aria-live="polite"></p>
   <div class="acts">
     <button class="btn" id="save" disabled>Registrar toma</button>
     <button class="btn sec" id="undo" hidden>Deshacer última toma</button>
+    <button class="btn sec" id="back" hidden>Volver a la lista sin medir</button>
   </div>
 </section>
 
@@ -181,7 +199,8 @@ textarea{width:100%;min-height:210px;border:0;background:var(--card);border-radi
 <section id="sumWrap" hidden>
   <p class="cap">Resumen para la historia clínica</p>
   <textarea id="sum" aria-label="Resumen para copiar"></textarea>
-  <div class="two"><button class="btn" id="copy">Copiar resumen</button><button class="btn sec" id="newp">Nuevo paciente</button></div>
+  <div class="two"><button class="btn" id="copy">Copiar resumen</button><button class="btn sec" id="newp">Terminar y siguiente bebé</button></div>
+  <p class="foot">Copia el resumen antes de terminar: al hacerlo se borran los datos de este bebé.</p>
   <p class="foot">Registrar también en el carné de crecimiento y en la base de datos del programa de tamizaje. Código CPMS 94760.</p>
 </section>
 
@@ -221,6 +240,13 @@ textarea{width:100%;min-height:210px;border:0;background:var(--card);border-radi
   <li>Rojas-Camayo J, Mejia CR, Callacondo D, et al. Reference values for oxygen saturation from sea level to the highest human habitation in the Andes in acclimatised persons. Thorax. 2018;73:776-8. <a href="https://doi.org/10.1136/thoraxjnl-2017-210598">doi:10.1136/thoraxjnl-2017-210598</a></li>
 </ol></div>
 <p class="foot">Versión 1 · Prototipo para validación por el equipo de neonatología y cardiología pediátrica.</p>
+<p class="cap">Acerca de</p>
+<div class="grp info"><ul>
+  <li><b>Autor:</b> Yenko, investigador de la Universidad Nacional Mayor de San Marcos.</li>
+  <li><b>Equipo:</b> equipo de la Dra. Bravo-Jaimes.</li>
+  <li>Desarrollado con apoyo de Claude (Anthropic).</li>
+  <li>© 2026 Yenko. Todos los derechos reservados. No se autoriza copiar, modificar ni distribuir esta página sin permiso del autor.</li>
+</ul></div>
 </div>
 
 <script>
@@ -233,10 +259,62 @@ const ALG={
 let st={alt:null,t93:false,r:[],fin:null};
 try{const s=JSON.parse(localStorage.getItem('cchd-alt')||'null');if(s){st.alt=s.alt;st.t93=!!s.t93}}catch(e){}
 
+// Bebés en espera: W es la lista; cur es el bebé de la lista que está abierto (o null si es uno nuevo).
+// Cada bebé conserva la altitud y el corte de su primera toma.
+let W=[],cur=null,ask=null;
+const WKEY='cchd-wait',HOUR=36e5;
+const site=()=>cur||st;
+const who=()=>cur?cur.id:$('bid').value.trim();
+const say=m=>$('flow').textContent=m;
+const esc=t=>String(t).replace(/[&<>"']/g,x=>`&#${x.charCodeAt(0)};`);
+const lastT=b=>b.r.at(-1).t.getTime();
+function loadWait(){
+ try{return JSON.parse(localStorage.getItem(WKEY)||'[]').filter(b=>b.r.length).map(b=>({...b,r:b.r.map(r=>({...r,t:new Date(r.t)}))}))}catch(e){return[]}
+}
+function storeWait(){try{localStorage.setItem(WKEY,JSON.stringify(W));return true}catch(e){return false}}
+function reset(){
+ cur=null;ask=null;st.r=[];st.fin=null;
+ ['bid','pre','post'].forEach(i=>$(i).value='');$('alt').value=st.alt??'';
+ render();
+}
+function renderWait(){
+ const now=Date.now(),L=W.filter(b=>b!==cur).sort((a,b)=>lastT(a)-lastT(b));
+ const due=L.filter(b=>!b.fin&&now>=lastT(b)+HOUR).length;
+ $('waitWrap').hidden=!L.length;
+ const cap=`En espera: ${L.length}${due?` · Ya toca repetir: ${due}`:''}`;
+ if($('waitCap').textContent!==cap)$('waitCap').textContent=cap;
+ document.title=(due?`(${due}) `:'')+'Tamizaje CCHD neonatal';
+ const key=document.activeElement?.dataset?.k;
+ $('wait').innerHTML=L.map(b=>{
+  const r=b.r.at(-1),m=Math.ceil((lastT(b)+HOUR-now)/6e4),old=now-lastT(b)>24*HOUR;
+  const tag=b.fin?`<span class="tag ${b.fin}">${LBL[b.fin]}: falta terminar</span>`:old?'<span class="tag later">Vencido: más de 24 h</span>':m>0?`<span class="tag later">Faltan ${m} min</span>`:'<span class="tag now">Ya toca repetir</span>';
+  const btn=(act,txt,sec)=>`<button type="button" class="btn ${sec?'sec':''}" data-act="${act}" data-u="${b.uid}" data-k="${act+b.uid}">${txt}</button>`;
+  let q='';
+  if(ask&&ask.uid===b.uid)q=ask.del
+   ?`<div class="ask">¿Borrar los datos de <b>${esc(b.id)}</b>? No se puede deshacer.<br>${btn('delOk','Borrar')}${btn('no','Cancelar',1)}</div>`
+   :`<div class="ask">Confirma que es el mismo bebé: <b>${esc(b.id)}</b>.${!b.fin&&m>0?` Aún faltan ${m} min para cumplir 1 hora.`:''}${!b.fin&&old?' Pasaron más de 24 h desde su última toma: consulta antes de continuar.':''}<br>${btn('ok','Sí, continuar')}${btn('no','Cancelar',1)}${btn('del','Quitar de la lista',1)}</div>`;
+  return`<div class="row"><div class="who"><b>${esc(b.id)}</b><br><span class="small">Toma ${b.r.length} (${old?r.t.toLocaleDateString('es-PE')+' ':''}${hm(r.t)}): mano ${r.pre}% · pie ${r.post}%</span></div>${tag}${q?'':btn('open','Abrir',1)}${q}</div>`;
+ }).join('');
+ if(key)document.querySelector(`[data-k="${key}"]`)?.focus();
+}
+function waitClick(e){
+ const t=e.target.closest('[data-act]');if(!t)return;
+ const act=t.dataset.act,b=W.find(x=>x.uid===t.dataset.u);if(!b)return;
+ if(act==='no')ask=null;
+ else if(act==='del')ask={uid:b.uid,del:true};
+ else if(act==='delOk'){W=W.filter(x=>x!==b);ask=null;say(storeWait()?`Se borraron los datos de ${b.id}.`:'No se pudo borrar de este navegador. Intenta de nuevo.')}
+ else{
+  if(cur||st.r.length||$('pre').value||$('post').value){ask=null;say('Hay un bebé en pantalla. Termina con él, vuelve a la lista o borra los valores escritos antes de abrir otro.')}
+  else if(act==='open'){ask={uid:b.uid};say('')}
+  else{ask=null;cur=b;st.r=b.r;st.fin=b.fin;$('bid').value=b.id;say('');render();if(!st.fin)$('pre').focus();return}
+ }
+ renderWait();
+}
+
 function cfg(){
- const a=st.alt;if(a==null||isNaN(a)||a<0)return null;
+ const a=site().alt;if(a==null||isNaN(a)||a<0)return null;
  if(a>4500)return{over:true};
- if(a<2500){const c={...ALG.A,key:'A'};if(st.t93&&a>=1600){c.pass=93;c.lab+=" · corte 93%"}return c}
+ if(a<2500){const c={...ALG.A,key:'A'};if(site().t93&&a>=1600){c.pass=93;c.lab+=" · corte 93%"}return c}
  return a<3600?{...ALG.B,key:'B'}:{...ALG.C,key:'C'};
 }
 function classify(pre,post,c){
@@ -277,8 +355,9 @@ function gpsAsk(){
 function render(){
  const c=cfg();
  $('strat').textContent=c?(c.over?'Fuera de rango':c.lab):'—';
- $('row93').hidden=!(st.alt>=1600&&st.alt<2500);
- $('t93').checked=st.t93;
+ if(cur)$('alt').value=cur.alt;
+ $('row93').hidden=!(site().alt>=1600&&site().alt<2500);
+ $('t93').checked=site().t93;
  const pre=readVal('pre'),post=readVal('post');
  const ok=pre!=null&&post!=null&&!isNaN(pre)&&!isNaN(post);
  $('dif').textContent=ok?`${Math.abs(pre-post)}%`:'–';
@@ -287,7 +366,7 @@ function render(){
  $('rndLbl').textContent=st.fin?'Tamizaje terminado':`Toma ${n}${c&&!c.over?' de hasta '+c.max:''}`;
  ['pre','post'].forEach(i=>$(i).disabled=!!st.fin);
  $('save').disabled=!(ok&&c&&!c.over&&!st.fin);$('save').hidden=!!st.fin;document.querySelector('#meas .read').parentElement.hidden=!!st.fin;
- $('undo').hidden=!st.r.length;
+ $('undo').hidden=!st.r.length;$('back').hidden=!cur||!!st.fin;$('bid').disabled=!!cur;
  $('gps').disabled=gpsBusy||st.r.length>0;if(st.r.length)$('gpsRow').hidden=true;
  $('login').disabled=$('signup').disabled=st.r.length>0;
  $('alt').disabled=st.r.length>0;$('t93').disabled=st.r.length>0;
@@ -308,17 +387,19 @@ function render(){
  else if(st.r.length){const last=st.r.at(-1);cls='rep';k='En espera';tit=`Repetir a las ${hm(new Date(last.t.getTime()+36e5))}`;txt=`Toma ${n} de ${c.max}. Verifica que el recién nacido esté tranquilo, tibio y sin oxígeno.`;
   const m=Math.ceil((last.t.getTime()+36e5-Date.now())/6e4);more=`<p class="due">${m>0?`Faltan ${m} min`:'Ya puedes realizar la toma'}</p>`}
  else{tit='Ingresa la primera toma';txt='La interpretación aparece aquí mientras escribes.'}
- R.className='res '+cls;$('res').querySelector('.k').textContent=k;$('rTit').textContent=tit;$('rTxt').textContent=txt;$('rMore').innerHTML=more;
+ R.className='res '+cls;$('res').querySelector('.k').textContent=k+(who()?` · ${who()}`:'');$('rTit').textContent=tit;$('rTxt').textContent=txt;$('rMore').innerHTML=more;
  $('cut').innerHTML=c&&!c.over?`<b>${c.lab}</b> · negativo ≥${c.pass}% y Δ ≤3% · positivo &lt;${c.fail}% · ${c.fig}`:'';
  // summary
  $('sumWrap').hidden=!st.fin;
  if(st.fin)$('sum').value=summary(c);
+ renderWait();
 }
 function summary(c){
  const d=st.r[0].t;
  const L=["TAMIZAJE NEONATAL DE CARDIOPATÍAS CONGÉNITAS CRÍTICAS (oximetría de pulso)",
  `Fecha: ${d.toLocaleDateString('es-PE')}   HC: ________`,
- `Altitud del establecimiento: ${st.alt} m s.n.m. (algoritmo ${c.lab}; ${c.fig})`];
+ ...(who()?[`Identificador: ${who()}`]:[]),
+ `Altitud del establecimiento: ${site().alt} m s.n.m. (algoritmo ${c.lab}; ${c.fig})`];
  st.r.forEach((r,i)=>L.push(`Toma ${i+1} (${hm(r.t)}): mano derecha ${r.pre}%, pie ${r.post}%, diferencia ${r.d}% → ${LBL[r.cls].toLowerCase()}`));
  L.push(`RESULTADO: ${st.fin==='pos'?'POSITIVO':'NEGATIVO'}`);
  L.push(st.fin==='pos'?'Conducta: no dar de alta; evaluación inmediata por médico tratante y referencia oportuna a neonatología y cardiología pediátrica.':'Conducta: cuidados usuales del recién nacido y continuar con CRED.');
@@ -327,12 +408,24 @@ function summary(c){
 }
 function save(){
  const c=cfg(),pre=readVal('pre'),post=readVal('post');
- const cls=classify(pre,post,c);
+ const cls=classify(pre,post,c),id=who();
+ if(!cur){
+  const same=id&&W.some(b=>b.id.toLowerCase()===id.toLowerCase());
+  if(same||(cls==='rep'&&!id)){
+   say(same?`Ya hay un bebé en espera con el identificador "${id}". Ábrelo en la lista o usa otro.`:'Este bebé debe repetir la prueba: escribe un identificador para guardarlo en la lista.');
+   $('bid').focus();return;
+  }
+ }
+ say('');
  st.r.push({pre,post,d:Math.abs(pre-post),cls,t:new Date()});
  if(cls!=='rep')st.fin=cls;else if(st.r.length>=c.max){st.fin='pos'}
  $('pre').value='';$('post').value='';
- render();
- if(!st.fin)$('pre').focus();else $('res').scrollIntoView({behavior:'smooth',block:'nearest'});
+ if(!st.fin&&!cur){cur={uid:Date.now().toString(36)+Math.random().toString(36).slice(2,8),id,alt:st.alt,t93:st.t93,r:st.r,fin:null};W.push(cur)}
+ if(cur)cur.fin=st.fin;
+ const saved=!cur||storeWait();
+ if(st.fin){render();$('res').scrollIntoView({behavior:'smooth',block:'nearest'})}
+ else{const at=hm(new Date(lastT(cur)+HOUR));reset();say(`${id} quedó en espera hasta las ${at}. Puedes continuar con otro bebé.`);$('bid').focus()}
+ if(!saved)say('No se pudo guardar en este navegador. No recargues ni cierres la página, o se perderán las tomas en espera.');
 }
 $('alt').addEventListener('input',e=>{const v=e.target.value.trim();st.alt=v===''?null:Number(v);try{localStorage.setItem('cchd-alt',JSON.stringify({alt:st.alt,t93:st.t93}))}catch(x){}render()});
 // Cuenta de prueba: se guarda solo en este navegador. No es seguridad real.
@@ -374,11 +467,31 @@ $('t93').addEventListener('change',e=>{st.t93=e.target.checked;try{localStorage.
 $('post').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('save').disabled)save()});
 $('pre').addEventListener('keydown',e=>{if(e.key==='Enter')$('post').focus()});
 $('save').addEventListener('click',save);
-$('undo').addEventListener('click',()=>{st.r.pop();st.fin=null;render()});
-$('newp').addEventListener('click',()=>{st.r=[];st.fin=null;render();window.scrollTo({top:0,behavior:'smooth'})});
+$('undo').addEventListener('click',()=>{
+ st.r.pop();st.fin=null;
+ if(cur){cur.fin=null;if(!st.r.length){W=W.filter(b=>b!==cur);cur=null;$('alt').value=st.alt??''}storeWait()}
+ render();
+});
+$('back').addEventListener('click',()=>{say('');reset()});
+$('newp').addEventListener('click',()=>{
+ let ok=true;if(cur){W=W.filter(b=>b!==cur);ok=storeWait()}
+ reset();say(ok?'Datos del bebé anterior borrados. Puedes continuar con otro.':'No se pudieron borrar los datos de este navegador.');$('bid').focus();
+});
+$('wait').addEventListener('click',waitClick);
+$('bid').addEventListener('input',render);
+// Si la página está abierta en dos pestañas, ambas muestran la misma lista.
+window.addEventListener('storage',e=>{
+ if(e.key!==WKEY&&e.key!==null)return;
+ W=loadWait();
+ if(!cur)return renderWait();
+ const b=W.find(x=>x.uid===cur.uid);
+ if(!b){reset();return say('Este bebé se terminó o se quitó en otra pestaña.')}
+ const shown=st.fin&&b.fin;cur=b;st.r=b.r;st.fin=b.fin;if(shown)renderWait();else render();
+});
 $('copy').addEventListener('click',async()=>{const b=$('copy');try{await navigator.clipboard.writeText($('sum').value);b.textContent='Copiado'}catch(e){$('sum').select();b.textContent='Selecciona y copia'}setTimeout(()=>b.textContent='Copiar resumen',2000)});
 if(st.alt!=null)$('alt').value=st.alt;
-setInterval(()=>{if(st.r.length&&!st.fin)render()},30000);
+W=loadWait();
+setInterval(()=>{if(cur&&!st.fin)render();else renderWait()},30000);
 render();
 enter(readStore('cchd-users',[]).find(x=>x.user===readStore('cchd-ses',null))||null);
 window.__cchd={classify,ALG};
